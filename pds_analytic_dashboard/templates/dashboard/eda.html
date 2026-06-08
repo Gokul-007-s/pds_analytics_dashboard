@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}EDA — PDS Analysis Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <h1 class="page-title">🔍 Exploratory Data Analysis</h1>
+    <p class="page-subtitle">State-wise and district-wise summaries, time-series trends, and outlier detection</p>
+</div>
+
+<!-- Filters -->
+<section class="filter-section card">
+    <h2 class="section-title">🔧 Filters</h2>
+    <form method="GET" action="" class="filter-form">
+        <div class="filter-row">
+            <div class="filter-group">
+                <label for="state-select" class="filter-label">State</label>
+                <select name="state" id="state-select" class="filter-select">
+                    <option value="">All States</option>
+                    {% for state in filter_options.states %}
+                    <option value="{{ state }}" {% if selected_state == state %}selected{% endif %}>{{ state }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="year-select" class="filter-label">Year</label>
+                <select name="year" id="year-select" class="filter-select">
+                    <option value="">All Years</option>
+                    {% for year in filter_options.years %}
+                    <option value="{{ year }}" {% if selected_year|stringformat:"s" == year|stringformat:"s" %}selected{% endif %}>{{ year }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group filter-actions">
+                <button type="submit" class="btn btn-primary">Apply Filters</button>
+                <a href="{% url 'eda_view' %}" class="btn btn-outline">Clear</a>
+            </div>
+        </div>
+    </form>
+</section>
+
+{% if data_available %}
+
+<!-- Outlier Alerts -->
+{% if outliers %}
+<section class="alert-section" id="outlier-alerts">
+    {% for item in outliers %}
+    <div class="alert alert-warning">
+        ⚠️ <strong>{{ item.count }} outliers</strong> detected in <em>{{ item.column }}</em> using IQR method.
+    </div>
+    {% endfor %}
+</section>
+{% endif %}
+
+<!-- State Summary Table -->
+{% if state_summary %}
+<section class="table-section card" id="state-summary">
+    <h2 class="section-title">📊 State-wise Statistical Summary</h2>
+    <div class="table-scroll">
+        <table class="data-table" id="state-summary-table">
+            <thead>
+                <tr>
+                    <th>State</th>
+                    <th>Avg Allocated (MT)</th>
+                    <th>Avg Distributed (MT)</th>
+                    <th>Efficiency</th>
+                    <th>Per Capita Dist.</th>
+                    <th>Coverage Ratio</th>
+                    <th>Population</th>
+                    <th>Poverty Rate (%)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in state_summary %}
+                <tr>
+                    <td class="state-name-cell">{{ row.state }}</td>
+                    <td>{{ row.allocated|floatformat:0 }}</td>
+                    <td>{{ row.distributed|floatformat:0 }}</td>
+                    <td>
+                        <span class="eff-badge
+                            {% if row.distribution_efficiency >= 0.85 %}eff-good
+                            {% elif row.distribution_efficiency >= 0.65 %}eff-moderate
+                            {% else %}eff-bad{% endif %}">
+                            {{ row.distribution_efficiency|floatformat:4 }}
+                        </span>
+                    </td>
+                    <td>{{ row.per_capita_distribution|floatformat:4 }}</td>
+                    <td>{{ row.coverage_ratio|floatformat:4 }}</td>
+                    <td>{{ row.population|floatformat:0 }}</td>
+                    <td>{{ row.poverty_rate|floatformat:1 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+<!-- District Summary Table -->
+{% if district_summary %}
+<section class="table-section card" id="district-summary">
+    <h2 class="section-title">🏘️ District-wise Summary — {{ selected_state }}</h2>
+    <div class="table-scroll">
+        <table class="data-table" id="district-table">
+            <thead>
+                <tr>
+                    <th>State</th>
+                    <th>District</th>
+                    <th>Avg Allocated</th>
+                    <th>Avg Distributed</th>
+                    <th>Efficiency</th>
+                    <th>Per Capita Dist.</th>
+                    <th>Coverage Ratio</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in district_summary %}
+                <tr>
+                    <td>{{ row.state }}</td>
+                    <td class="state-name-cell">{{ row.district }}</td>
+                    <td>{{ row.allocated|floatformat:0 }}</td>
+                    <td>{{ row.distributed|floatformat:0 }}</td>
+                    <td>
+                        <span class="eff-badge
+                            {% if row.distribution_efficiency >= 0.85 %}eff-good
+                            {% elif row.distribution_efficiency >= 0.65 %}eff-moderate
+                            {% else %}eff-bad{% endif %}">
+                            {{ row.distribution_efficiency|floatformat:4 }}
+                        </span>
+                    </td>
+                    <td>{{ row.per_capita_distribution|floatformat:4 }}</td>
+                    <td>{{ row.coverage_ratio|floatformat:4 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+<!-- Time Series Table -->
+{% if time_series %}
+<section class="table-section card" id="time-series-summary">
+    <h2 class="section-title">📅 Year-wise Trend Summary{% if selected_state %} — {{ selected_state }}{% endif %}</h2>
+    <div class="table-scroll">
+        <table class="data-table" id="ts-table">
+            <thead>
+                <tr>
+                    <th>Year</th>
+                    <th>Avg Allocated (MT)</th>
+                    <th>Avg Distributed (MT)</th>
+                    <th>Avg Efficiency</th>
+                    <th>Per Capita Dist.</th>
+                    <th>Coverage Ratio</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in time_series %}
+                <tr>
+                    <td><strong>{{ row.year|floatformat:0 }}</strong></td>
+                    <td>{{ row.allocated|floatformat:0 }}</td>
+                    <td>{{ row.distributed|floatformat:0 }}</td>
+                    <td>
+                        <span class="eff-badge
+                            {% if row.distribution_efficiency >= 0.85 %}eff-good
+                            {% elif row.distribution_efficiency >= 0.65 %}eff-moderate
+                            {% else %}eff-bad{% endif %}">
+                            {{ row.distribution_efficiency|floatformat:4 }}
+                        </span>
+                    </td>
+                    <td>{{ row.per_capita_distribution|floatformat:6 }}</td>
+                    <td>{{ row.coverage_ratio|floatformat:4 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="table-note">
+        💡 <em>Tip: Select a specific state to view state-level district summaries and trends.</em>
+    </p>
+</section>
+{% endif %}
+
+{% else %}
+<div class="empty-state card">
+    <div class="empty-icon">📂</div>
+    <h2>No Data Available</h2>
+    <p>Please run data ingestion and preprocessing from the <a href="{% url 'setup_view' %}">Setup</a> page.</p>
+</div>
+{% endif %}
+
+{% endblock %}

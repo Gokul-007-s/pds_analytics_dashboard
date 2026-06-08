@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Setup — PDS Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <h1 class="page-title">⚙️ Data Pipeline Setup</h1>
+    <p class="page-subtitle">Load CSV datasets, connect to MongoDB, and run preprocessing</p>
+</div>
+
+<!-- MongoDB Status -->
+<section class="card setup-status-section" id="mongo-status">
+    <h2 class="section-title">🗄️ MongoDB Connection</h2>
+    <div class="status-row">
+        <div class="status-indicator {% if mongo_status.status == 'ok' %}status-ok{% else %}status-err{% endif %}">
+            {% if mongo_status.status == 'ok' %}✅{% else %}❌{% endif %}
+            <span>{{ mongo_status.message }}</span>
+        </div>
+    </div>
+
+    {% if mongo_status.status != 'ok' %}
+    <div class="alert alert-danger" style="margin-top:1rem;">
+        <strong>MongoDB is not running or unreachable.</strong><br/>
+        Please start MongoDB:<br/>
+        <code>mongod --dbpath /your/data/path</code>
+        <br/>or via: <code>net start MongoDB</code> (Windows Service)
+    </div>
+    {% endif %}
+</section>
+
+<!-- Collection Status -->
+<section class="card" id="collection-status">
+    <h2 class="section-title">📦 Collection Status</h2>
+    <div class="collection-grid">
+        {% for name, count in collection_counts.items %}
+        <div class="collection-card {% if count > 0 %}coll-loaded{% else %}coll-empty{% endif %}">
+            <span class="coll-name">{{ name }}</span>
+            <span class="coll-count">{{ count }} records</span>
+            <span class="coll-status">{% if count > 0 %}✅ Loaded{% else %}❌ Empty{% endif %}</span>
+        </div>
+        {% empty %}
+        <p class="no-data-text">No collections found. Connect to MongoDB and run ingestion.</p>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- Step 1: Dataset Files -->
+<section class="card setup-step" id="step-datasets">
+    <h2 class="section-title">📁 Step 1: Verify Dataset Files</h2>
+    <p class="section-desc">
+        Place your CSV files in the <code>datasets/</code> folder at the root of the project.
+        The expected files are:
+    </p>
+    <ul class="file-list">
+        <li><code>datasets/pds_data.csv</code> — PDS allocation &amp; distribution data</li>
+        <li><code>datasets/fci_data.csv</code> — FCI procurement &amp; supply data</li>
+        <li><code>datasets/census_data.csv</code> — Census population &amp; poverty data</li>
+    </ul>
+    <p class="section-desc">
+        Sample datasets are included in the <code>datasets/</code> folder. You can replace them with real data.
+    </p>
+</section>
+
+<!-- Step 2: Ingest -->
+<section class="card setup-step" id="step-ingest">
+    <h2 class="section-title">⬆ Step 2: Ingest Data into MongoDB</h2>
+    <p class="section-desc">
+        This will load all three CSV files and store raw records in MongoDB collections:
+        <code>pds_raw</code>, <code>fci_raw</code>, <code>census_raw</code>.
+    </p>
+    <button class="btn btn-primary" id="ingest-btn" onclick="runPipeline('ingest')">
+        ▶ Run Data Ingestion
+    </button>
+    <div class="pipeline-output" id="ingest-output"></div>
+</section>
+
+<!-- Step 3: Preprocess -->
+<section class="card setup-step" id="step-preprocess">
+    <h2 class="section-title">🔄 Step 3: Preprocess &amp; Merge Data</h2>
+    <p class="section-desc">
+        This will clean, normalize, merge all datasets, and engineer new features
+        (Distribution Efficiency, Per Capita Distribution, Coverage Ratio, etc.).
+        The result is stored in the <code>merged_data</code> collection.
+    </p>
+    <button class="btn btn-primary" id="preprocess-btn" onclick="runPipeline('preprocess')">
+        ▶ Run Preprocessing
+    </button>
+    <div class="pipeline-output" id="preprocess-output"></div>
+</section>
+
+<!-- Step 4: View Dashboard -->
+<section class="card setup-step" id="step-dashboard">
+    <h2 class="section-title">✅ Step 4: View Dashboard</h2>
+    <p class="section-desc">
+        Once ingestion and preprocessing are complete, your dashboard will be populated with charts and insights.
+    </p>
+    <a href="{% url 'dashboard_home' %}" class="btn btn-primary">
+        📊 Go to Dashboard →
+    </a>
+</section>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+/**
+ * Sends a POST request to run a pipeline step and shows the result.
+ * @param {string} step - 'ingest' or 'preprocess'
+ */
+function runPipeline(step) {
+    const endpoint = step === 'ingest' ? '/data/ingest/' : '/data/preprocess/';
+    const btnId = step + '-btn';
+    const outputId = step + '-output';
+    const btn = document.getElementById(btnId);
+    const output = document.getElementById(outputId);
+
+    btn.disabled = true;
+    btn.textContent = '⏳ Running...';
+    output.innerHTML = '<div class="pipeline-running">Processing, please wait...</div>';
+
+    fetch(endpoint, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': getCookie('csrftoken'),
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(res => res.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.textContent = '▶ Run ' + (step === 'ingest' ? 'Data Ingestion' : 'Preprocessing');
+        if (data.status === 'success') {
+            output.innerHTML = '<div class="pipeline-success">✅ ' + data.message +
+                (data.records_ingested ? '<br/><pre>' + JSON.stringify(data.records_ingested, null, 2) + '</pre>' : '') +
+                (data.rows ? '<br/>Rows processed: ' + data.rows : '') +
+            '</div>';
+            // Reload page after 2s to refresh status
+            setTimeout(() => location.reload(), 2500);
+        } else {
+            output.innerHTML = '<div class="pipeline-error">❌ Error: ' + data.message + '</div>';
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.textContent = '▶ Run ' + (step === 'ingest' ? 'Data Ingestion' : 'Preprocessing');
+        output.innerHTML = '<div class="pipeline-error">❌ Request failed: ' + err.message + '</div>';
+    });
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+</script>
+{% endblock %}

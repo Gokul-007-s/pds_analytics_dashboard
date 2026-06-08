@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Inefficiency Detection — PDS Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <h1 class="page-title">⚠️ Inefficiency Detection</h1>
+    <p class="page-subtitle">Rule-based classification of underperforming and critical regions</p>
+</div>
+
+{% if data_available %}
+
+<!-- Category Overview Cards -->
+<section class="kpi-section" id="category-overview">
+    <div class="kpi-grid">
+        <div class="kpi-card kpi-efficient">
+            <div class="kpi-icon">✅</div>
+            <div class="kpi-body">
+                <span class="kpi-label">Efficient Regions</span>
+                <span class="kpi-value">{{ category_summary.Efficient|default:"0" }}</span>
+                <span class="kpi-sub">Efficiency ≥ 85%</span>
+            </div>
+        </div>
+        <div class="kpi-card kpi-underperforming">
+            <div class="kpi-icon">🟡</div>
+            <div class="kpi-body">
+                <span class="kpi-label">Underperforming</span>
+                <span class="kpi-value">{{ category_summary.Underperforming|default:"0" }}</span>
+                <span class="kpi-sub">65% ≤ Efficiency &lt; 85%</span>
+            </div>
+        </div>
+        <div class="kpi-card kpi-critical">
+            <div class="kpi-icon">🔴</div>
+            <div class="kpi-body">
+                <span class="kpi-label">Critical Regions</span>
+                <span class="kpi-value">{{ category_summary.Critical|default:"0" }}</span>
+                <span class="kpi-sub">Efficiency &lt; 65% or high poverty</span>
+            </div>
+        </div>
+        <div class="kpi-card kpi-gray">
+            <div class="kpi-icon">❓</div>
+            <div class="kpi-body">
+                <span class="kpi-label">Unknown</span>
+                <span class="kpi-value">{{ category_summary.Unknown|default:"0" }}</span>
+                <span class="kpi-sub">Insufficient data</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Classification Rules Info Box -->
+<section class="card info-box" id="classification-rules">
+    <h2 class="section-title">📏 Classification Rules</h2>
+    <div class="rules-grid">
+        <div class="rule-item rule-good">
+            <span class="rule-label">✅ Efficient</span>
+            <span class="rule-desc">Distribution Efficiency ≥ 85%</span>
+        </div>
+        <div class="rule-item rule-moderate">
+            <span class="rule-label">🟡 Underperforming</span>
+            <span class="rule-desc">65% ≤ Efficiency &lt; 85% AND Poverty ≤ 30%</span>
+        </div>
+        <div class="rule-item rule-bad">
+            <span class="rule-label">🔴 Critical</span>
+            <span class="rule-desc">Efficiency &lt; 65%, OR (Efficiency &lt; 85% AND Poverty &gt; 30%)</span>
+        </div>
+        <div class="rule-item rule-inequality">
+            <span class="rule-label">⚖️ Inequality Flag</span>
+            <span class="rule-desc">Poverty Rate &gt; 30% AND Per Capita Distribution &lt; median</span>
+        </div>
+    </div>
+</section>
+
+<!-- Most Inefficient Regions Table -->
+{% if inefficient_regions %}
+<section class="table-section card" id="inefficient-table">
+    <h2 class="section-title">🔴 Most Inefficient Regions (Bottom 15 by Efficiency)</h2>
+    <div class="table-scroll">
+        <table class="data-table" id="ineff-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>State</th>
+                    {% if inefficient_regions.0.district %}<th>District</th>{% endif %}
+                    {% if inefficient_regions.0.year %}<th>Year</th>{% endif %}
+                    <th>Distribution Efficiency</th>
+                    <th>Poverty Rate (%)</th>
+                    <th>Category</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in inefficient_regions %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td class="state-name-cell">{{ row.state }}</td>
+                    {% if row.district %}<td>{{ row.district }}</td>{% endif %}
+                    {% if row.year %}<td>{{ row.year|floatformat:0 }}</td>{% endif %}
+                    <td>
+                        <span class="eff-badge eff-bad">
+                            {{ row.distribution_efficiency|floatformat:4 }}
+                        </span>
+                    </td>
+                    <td>{{ row.poverty_rate|floatformat:1 }}</td>
+                    <td>
+                        <span class="cat-badge cat-{{ row.efficiency_category|lower }}">
+                            {{ row.efficiency_category }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+<!-- Inequality Regions Table -->
+{% if inequality_regions %}
+<section class="table-section card" id="inequality-table">
+    <h2 class="section-title">⚖️ Inequality Risk Regions (High Poverty + Low Distribution)</h2>
+    <p class="section-desc">
+        These regions have poverty rates above 30% combined with below-median per capita food distribution — indicating potential food insecurity.
+    </p>
+    <div class="table-scroll">
+        <table class="data-table" id="ineq-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>State</th>
+                    {% if inequality_regions.0.district %}<th>District</th>{% endif %}
+                    {% if inequality_regions.0.year %}<th>Year</th>{% endif %}
+                    <th>Poverty Rate (%)</th>
+                    <th>Per Capita Dist.</th>
+                    <th>Allocated (MT)</th>
+                    <th>Efficiency</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in inequality_regions %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td class="state-name-cell">{{ row.state }}</td>
+                    {% if row.district %}<td>{{ row.district }}</td>{% endif %}
+                    {% if row.year %}<td>{{ row.year|floatformat:0 }}</td>{% endif %}
+                    <td>
+                        <span class="poverty-badge
+                            {% if row.poverty_rate > 40 %}poverty-high
+                            {% elif row.poverty_rate > 25 %}poverty-mod
+                            {% else %}poverty-low{% endif %}">
+                            {{ row.poverty_rate|floatformat:1 }}%
+                        </span>
+                    </td>
+                    <td>{{ row.per_capita_distribution|floatformat:6 }}</td>
+                    <td>{{ row.allocated|floatformat:0 }}</td>
+                    <td>{{ row.distribution_efficiency|floatformat:4 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% else %}
+<div class="empty-state card">
+    <div class="empty-icon">📂</div>
+    <h2>No Data Available</h2>
+    <p>Please run data ingestion and preprocessing from the <a href="{% url 'setup_view' %}">Setup</a> page.</p>
+</div>
+{% endif %}
+
+{% endblock %}

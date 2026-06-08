@@ -1,0 +1,315 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — PDS Analysis{% endblock %}
+
+{% block content %}
+
+<!-- Page header -->
+<div class="page-header">
+    <h1 class="page-title">📊 PDS Analysis Dashboard</h1>
+    <p class="page-subtitle">India Public Distribution System — Efficiency, Disparities & Trends</p>
+</div>
+
+<!-- ══════════════════════════ FILTERS ══════════════════════════ -->
+<section class="filter-section card" id="filters">
+    <h2 class="section-title">🔧 Filters</h2>
+    <form method="GET" action="" class="filter-form" id="filter-form">
+        <div class="filter-row">
+            <div class="filter-group">
+                <label for="state-select" class="filter-label">State</label>
+                <select name="state" id="state-select" class="filter-select">
+                    <option value="">All States</option>
+                    {% for state in filter_options.states %}
+                    <option value="{{ state }}" {% if selected_state == state %}selected{% endif %}>{{ state }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="district-select" class="filter-label">District</label>
+                <select name="district" id="district-select" class="filter-select">
+                    <option value="">All Districts</option>
+                    {% for district in filter_options.districts %}
+                    <option value="{{ district }}" {% if selected_district == district %}selected{% endif %}>{{ district }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="year-select" class="filter-label">Year</label>
+                <select name="year" id="year-select" class="filter-select">
+                    <option value="">All Years</option>
+                    {% for year in filter_options.years %}
+                    <option value="{{ year }}" {% if selected_year|stringformat:"s" == year|stringformat:"s" %}selected{% endif %}>{{ year }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group filter-actions">
+                <button type="submit" class="btn btn-primary" id="apply-filters-btn">Apply Filters</button>
+                <a href="{% url 'dashboard_home' %}" class="btn btn-outline">Clear</a>
+            </div>
+        </div>
+    </form>
+</section>
+
+{% if data_available %}
+
+<!-- ══════════════════════════ KPI CARDS ══════════════════════════ -->
+<section class="kpi-section" id="kpi-cards">
+    <div class="kpi-grid">
+
+        <div class="kpi-card kpi-efficiency">
+            <div class="kpi-icon">⚡</div>
+            <div class="kpi-body">
+                <span class="kpi-label">Avg. Efficiency</span>
+                <span class="kpi-value" id="kpi-avg-eff">
+                    {% if insights.avg_efficiency %}{{ insights.avg_efficiency }}%{% else %}—{% endif %}
+                </span>
+                <span class="kpi-badge {% if insights.avg_efficiency_label == 'Good' %}badge-good{% elif insights.avg_efficiency_label == 'Moderate' %}badge-moderate{% else %}badge-poor{% endif %}">
+                    {{ insights.avg_efficiency_label|default:"N/A" }}
+                </span>
+            </div>
+        </div>
+
+        <div class="kpi-card kpi-efficient">
+            <div class="kpi-icon">✅</div>
+            <div class="kpi-body">
+                <span class="kpi-label">Efficient Regions</span>
+                <span class="kpi-value">{{ category_counts.Efficient|default:"0" }}</span>
+            </div>
+        </div>
+
+        <div class="kpi-card kpi-underperforming">
+            <div class="kpi-icon">🟡</div>
+            <div class="kpi-body">
+                <span class="kpi-label">Underperforming</span>
+                <span class="kpi-value">{{ category_counts.Underperforming|default:"0" }}</span>
+            </div>
+        </div>
+
+        <div class="kpi-card kpi-critical">
+            <div class="kpi-icon">🔴</div>
+            <div class="kpi-body">
+                <span class="kpi-label">Critical Regions</span>
+                <span class="kpi-value">{{ category_counts.Critical|default:"0" }}</span>
+            </div>
+        </div>
+
+        <div class="kpi-card kpi-trend">
+            <div class="kpi-icon">📉</div>
+            <div class="kpi-body">
+                <span class="kpi-label">Trend Direction</span>
+                <span class="kpi-value">
+                    {% if insights.trend_direction == "improving" %}↑{% elif insights.trend_direction == "declining" %}↓{% else %}→{% endif %}
+                    {{ insights.trend_direction|default:"N/A"|capfirst }}
+                </span>
+            </div>
+        </div>
+
+    </div>
+</section>
+
+<!-- ══════════════════════════ CHARTS ══════════════════════════ -->
+<section class="charts-section" id="charts">
+
+    <!-- Row 1: Bar charts -->
+    <div class="chart-row two-col">
+
+        {% if charts.bar_efficiency %}
+        <div class="chart-card card">
+            <h3 class="chart-title">State-wise Distribution Efficiency</h3>
+            <p class="chart-desc">Average distribution efficiency (Distributed / Allocated) per state. Green ≥85%, Yellow ≥65%, Red &lt;65%.</p>
+            <div class="chart-container">
+                <img src="{{ charts.bar_efficiency }}" alt="State-wise distribution efficiency bar chart" class="chart-img" loading="lazy" />
+            </div>
+        </div>
+        {% endif %}
+
+        {% if charts.bar_allocation %}
+        <div class="chart-card card">
+            <h3 class="chart-title">State-wise Grain Allocation</h3>
+            <p class="chart-desc">Average food grain allocated (in metric tons) per state from FCI to PDS outlets.</p>
+            <div class="chart-container">
+                <img src="{{ charts.bar_allocation }}" alt="State-wise allocation bar chart" class="chart-img" loading="lazy" />
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+
+    <!-- Row 2: Time series + Pie -->
+    <div class="chart-row two-col">
+
+        {% if charts.time_series %}
+        <div class="chart-card card">
+            <h3 class="chart-title">Efficiency Trend Over Time</h3>
+            <p class="chart-desc">Year-wise average distribution efficiency trend{% if selected_state %} for {{ selected_state }}{% endif %}.</p>
+            <div class="chart-container">
+                <img src="{{ charts.time_series }}" alt="Time-series efficiency trend chart" class="chart-img" loading="lazy" />
+            </div>
+        </div>
+        {% endif %}
+
+        {% if charts.pie %}
+        <div class="chart-card card">
+            <h3 class="chart-title">Regional Category Distribution</h3>
+            <p class="chart-desc">Breakdown of Efficient, Underperforming, and Critical regions across India.</p>
+            <div class="chart-container">
+                <img src="{{ charts.pie }}" alt="Efficiency category pie chart" class="chart-img" loading="lazy" />
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+
+    <!-- Row 3: Heatmap -->
+    {% if charts.heatmap %}
+    <div class="chart-row one-col">
+        <div class="chart-card card">
+            <h3 class="chart-title">Regional Efficiency Heatmap (State × Year)</h3>
+            <p class="chart-desc">Heatmap showing distribution efficiency by state and year. Dark green = highly efficient, red = critical.</p>
+            <div class="chart-container">
+                <img src="{{ charts.heatmap }}" alt="Efficiency heatmap state by year" class="chart-img" loading="lazy" />
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Scatter -->
+    {% if charts.scatter %}
+    <div class="chart-row one-col">
+        <div class="chart-card card">
+            <h3 class="chart-title">Population vs Allocation (Scatter Plot)</h3>
+            <p class="chart-desc">Relationship between state population and food grain allocation. Trend line shows overall correlation.</p>
+            <div class="chart-container">
+                <img src="{{ charts.scatter }}" alt="Population vs allocation scatter plot" class="chart-img" loading="lazy" />
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+</section>
+
+<!-- ══════════════════════════ INSIGHTS PANEL ══════════════════════════ -->
+<section class="insights-section" id="insights">
+    <h2 class="section-title">💡 Key Insights</h2>
+    <div class="insights-grid">
+
+        <!-- Best Performers -->
+        <div class="insight-card card insight-good">
+            <h3 class="insight-card-title">🏆 Best Performing States</h3>
+            {% if insights.best_performing %}
+            <ol class="insight-list">
+                {% for state in insights.best_performing %}
+                <li>{{ state }}
+                    {% if insights.best_eff_values %}
+                    <span class="efficiency-badge">
+                        {% with forloop.counter0 as idx %}
+                        {{ insights.best_eff_values|slice:idx|last }}
+                        {% endwith %}
+                    </span>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <p class="no-data-text">No data available.</p>
+            {% endif %}
+        </div>
+
+        <!-- Most Inefficient -->
+        <div class="insight-card card insight-danger">
+            <h3 class="insight-card-title">⚠️ Most Inefficient States</h3>
+            {% if insights.most_inefficient %}
+            <ol class="insight-list">
+                {% for state in insights.most_inefficient %}
+                <li>{{ state }}</li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <p class="no-data-text">No inefficient regions detected.</p>
+            {% endif %}
+        </div>
+
+        <!-- Inequality -->
+        <div class="insight-card card insight-warning">
+            <h3 class="insight-card-title">⚖️ Inequality Risk Regions</h3>
+            <p class="insight-meta">High poverty + Low food distribution</p>
+            {% if insights.inequality_states %}
+            <ul class="insight-list">
+                {% for state in insights.inequality_states %}
+                <li>{{ state }}</li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="no-data-text">No severe inequality detected.</p>
+            {% endif %}
+        </div>
+
+        <!-- Category Summary -->
+        <div class="insight-card card insight-neutral">
+            <h3 class="insight-card-title">📋 Category Summary</h3>
+            {% for cat, count in category_counts.items %}
+            <div class="category-row">
+                <span class="category-dot cat-{{ cat|lower }}"></span>
+                <span class="category-name">{{ cat }}</span>
+                <span class="category-count">{{ count }}</span>
+            </div>
+            {% endfor %}
+        </div>
+
+    </div>
+</section>
+
+<!-- ══════════════════════════ STATE SUMMARY TABLE ══════════════════════════ -->
+{% if state_summary %}
+<section class="table-section" id="state-summary-table">
+    <h2 class="section-title">📋 State-wise Summary (Top 10)</h2>
+    <div class="card table-card">
+        <div class="table-scroll">
+            <table class="data-table" id="state-table">
+                <thead>
+                    <tr>
+                        <th>State</th>
+                        <th>Avg Allocated</th>
+                        <th>Avg Distributed</th>
+                        <th>Efficiency</th>
+                        <th>Per Capita Dist.</th>
+                        <th>Coverage Ratio</th>
+                        <th>Poverty Rate</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in state_summary %}
+                    <tr>
+                        <td class="state-name-cell">{{ row.state }}</td>
+                        <td>{{ row.allocated|floatformat:0 }}</td>
+                        <td>{{ row.distributed|floatformat:0 }}</td>
+                        <td>
+                            <span class="eff-badge
+                                {% if row.distribution_efficiency >= 0.85 %}eff-good
+                                {% elif row.distribution_efficiency >= 0.65 %}eff-moderate
+                                {% else %}eff-bad{% endif %}">
+                                {{ row.distribution_efficiency|floatformat:3 }}
+                            </span>
+                        </td>
+                        <td>{{ row.per_capita_distribution|floatformat:4 }}</td>
+                        <td>{{ row.coverage_ratio|floatformat:3 }}</td>
+                        <td>{{ row.poverty_rate|floatformat:1 }}%</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+{% else %}
+<!-- No data placeholder -->
+<div class="empty-state card" id="empty-state">
+    <div class="empty-icon">📂</div>
+    <h2>No Data Available</h2>
+    <p>The dashboard requires processed data in MongoDB to display charts and insights.</p>
+    <a href="{% url 'setup_view' %}" class="btn btn-primary">Go to Setup →</a>
+</div>
+{% endif %}
+
+{% endblock %}

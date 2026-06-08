@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Correlation Analysis — PDS Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <h1 class="page-title">📈 Correlation Analysis</h1>
+    <p class="page-subtitle">Pearson correlation matrix and scatter plots for key PDS metrics</p>
+</div>
+
+{% if data_available %}
+
+<!-- Key Correlations Table -->
+{% if key_correlations %}
+<section class="card" id="key-correlations">
+    <h2 class="section-title">🔗 Top Pairwise Correlations</h2>
+    <p class="section-desc">
+        Correlation values range from -1 (perfect negative) to +1 (perfect positive).
+        Values near 0 indicate no linear relationship.
+    </p>
+    <div class="table-scroll">
+        <table class="data-table" id="corr-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Variable Pair</th>
+                    <th>Correlation (r)</th>
+                    <th>Strength</th>
+                    <th>Direction</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in key_correlations %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td><code>{{ item.pair }}</code></td>
+                    <td>
+                        <span class="corr-badge
+                            {% if item.correlation >= 0.7 %}corr-strong-pos
+                            {% elif item.correlation >= 0.4 %}corr-mod-pos
+                            {% elif item.correlation <= -0.7 %}corr-strong-neg
+                            {% elif item.correlation <= -0.4 %}corr-mod-neg
+                            {% else %}corr-weak{% endif %}">
+                            {{ item.correlation }}
+                        </span>
+                    </td>
+                    <td>{{ item.strength }}</td>
+                    <td>
+                        {% if item.direction == "Positive" %}
+                        <span class="direction-pos">↑ {{ item.direction }}</span>
+                        {% else %}
+                        <span class="direction-neg">↓ {{ item.direction }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+<!-- Correlation Heatmap -->
+{% if corr_chart %}
+<section class="chart-row one-col" id="corr-heatmap">
+    <div class="chart-card card">
+        <h2 class="chart-title">Correlation Matrix Heatmap</h2>
+        <p class="chart-desc">
+            Heatmap of Pearson correlations between all numeric PDS metrics.
+            Blue = negative correlation, Red = positive correlation.
+        </p>
+        <div class="chart-container">
+            <img src="{{ corr_chart }}" alt="Correlation matrix heatmap" class="chart-img" loading="lazy" />
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- Scatter Plots -->
+{% if scatter_charts %}
+<section id="scatter-plots">
+    <h2 class="section-title">🔵 Scatter Plots</h2>
+    <div class="chart-row {% if scatter_charts|length > 1 %}two-col{% else %}one-col{% endif %}">
+        {% for key, chart in scatter_charts.items %}
+        <div class="chart-card card">
+            <h3 class="chart-title">{{ chart.title }}</h3>
+            <div class="chart-container">
+                <img src="{{ chart.url }}" alt="{{ chart.title }} scatter plot" class="chart-img" loading="lazy" />
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<!-- Correlation Legend -->
+<section class="card legend-section" id="corr-legend">
+    <h2 class="section-title">📖 Interpretation Guide</h2>
+    <div class="legend-grid">
+        <div class="legend-item">
+            <span class="legend-dot" style="background:#15803d;"></span>
+            <span><strong>r ≥ 0.7</strong>: Strong Positive</span>
+        </div>
+        <div class="legend-item">
+            <span class="legend-dot" style="background:#86efac;"></span>
+            <span><strong>0.4 ≤ r &lt; 0.7</strong>: Moderate Positive</span>
+        </div>
+        <div class="legend-item">
+            <span class="legend-dot" style="background:#d1d5db;"></span>
+            <span><strong>|r| &lt; 0.4</strong>: Weak / No correlation</span>
+        </div>
+        <div class="legend-item">
+            <span class="legend-dot" style="background:#fca5a5;"></span>
+            <span><strong>-0.7 &lt; r ≤ -0.4</strong>: Moderate Negative</span>
+        </div>
+        <div class="legend-item">
+            <span class="legend-dot" style="background:#dc2626;"></span>
+            <span><strong>r ≤ -0.7</strong>: Strong Negative</span>
+        </div>
+    </div>
+</section>
+
+{% else %}
+<div class="empty-state card">
+    <div class="empty-icon">📂</div>
+    <h2>No Data Available</h2>
+    <p>Please run data ingestion and preprocessing from the <a href="{% url 'setup_view' %}">Setup</a> page.</p>
+</div>
+{% endif %}
+
+{% endblock %}

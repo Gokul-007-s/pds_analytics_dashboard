@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="India PDS Analysis Dashboard — tracking food distribution efficiency, regional disparities, and trends across states." />
+    <title>{% block title %}PDS Analysis Dashboard{% endblock %}</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════
+     HEADER / NAVIGATION
+════════════════════════════════════════════════════ -->
+<header class="site-header">
+    <div class="header-inner">
+        <div class="brand">
+            <span class="brand-icon">🌾</span>
+            <div class="brand-text">
+                <span class="brand-title">PDS Analysis Dashboard</span>
+                <span class="brand-sub">India Food Distribution Monitoring System</span>
+            </div>
+        </div>
+        <nav class="main-nav" id="main-nav">
+            <a href="{% url 'dashboard_home' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard_home' %}active{% endif %}">
+                <span class="nav-icon">📊</span> Dashboard
+            </a>
+            <a href="{% url 'eda_view' %}" class="nav-link {% if request.resolver_match.url_name == 'eda_view' %}active{% endif %}">
+                <span class="nav-icon">🔍</span> EDA
+            </a>
+            <a href="{% url 'correlation_view' %}" class="nav-link {% if request.resolver_match.url_name == 'correlation_view' %}active{% endif %}">
+                <span class="nav-icon">📈</span> Correlation
+            </a>
+            <a href="{% url 'inefficiency_view' %}" class="nav-link {% if request.resolver_match.url_name == 'inefficiency_view' %}active{% endif %}">
+                <span class="nav-icon">⚠️</span> Inefficiency
+            </a>
+            <a href="{% url 'report_view' %}" class="nav-link {% if request.resolver_match.url_name == 'report_view' %}active{% endif %}">
+                <span class="nav-icon">📄</span> Report
+            </a>
+            <a href="{% url 'setup_view' %}" class="nav-link {% if request.resolver_match.url_name == 'setup_view' %}active{% endif %}">
+                <span class="nav-icon">⚙️</span> Setup
+            </a>
+        </nav>
+        <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation">☰</button>
+    </div>
+</header>
+
+<!-- ══════════════════════════════════════════════════
+     PAGE CONTENT
+════════════════════════════════════════════════════ -->
+<main class="main-content">
+    {% if not data_available %}
+    <div class="alert alert-warning" id="no-data-banner">
+        ⚠️ <strong>No processed data found.</strong>
+        Please go to <a href="{% url 'setup_view' %}">Setup</a> to ingest and preprocess your datasets first.
+    </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+</main>
+
+<!-- ══════════════════════════════════════════════════
+     FOOTER
+════════════════════════════════════════════════════ -->
+<footer class="site-footer">
+    <div class="footer-inner">
+        <span>PDS Analysis Dashboard &copy; 2024 &mdash; India Food Distribution Monitoring System</span>
+        <span class="footer-tag">Powered by Django · Matplotlib · MongoDB</span>
+    </div>
+</footer>
+
+<script src="{% static 'js/main.js' %}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

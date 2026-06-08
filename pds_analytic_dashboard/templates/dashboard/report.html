@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Analysis Report — PDS Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <h1 class="page-title">📄 Analysis Report</h1>
+    <p class="page-subtitle">Generated summary insights and recommendations for the PDS system</p>
+</div>
+
+<!-- Filter + Download -->
+<section class="filter-section card">
+    <h2 class="section-title">🔧 Report Options</h2>
+    <form method="GET" action="" class="filter-form">
+        <div class="filter-row">
+            <div class="filter-group">
+                <label for="state-select" class="filter-label">Focus State</label>
+                <select name="state" id="state-select" class="filter-select">
+                    <option value="">All India</option>
+                    {% for state in filter_options.states %}
+                    <option value="{{ state }}" {% if selected_state == state %}selected{% endif %}>{{ state }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="year-select" class="filter-label">Focus Year</label>
+                <select name="year" id="year-select" class="filter-select">
+                    <option value="">All Years</option>
+                    {% for year in filter_options.years %}
+                    <option value="{{ year }}" {% if selected_year|stringformat:"s" == year|stringformat:"s" %}selected{% endif %}>{{ year }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group filter-actions">
+                <button type="submit" class="btn btn-primary">Generate Report</button>
+                <a href="{% url 'download_report' %}{% if selected_state or selected_year %}?{% if selected_state %}state={{ selected_state }}{% endif %}{% if selected_year %}&year={{ selected_year }}{% endif %}{% endif %}"
+                   class="btn btn-outline" id="download-btn">
+                   ⬇ Download .txt
+                </a>
+                <a href="{% url 'report_view' %}" class="btn btn-outline">Clear</a>
+            </div>
+        </div>
+    </form>
+</section>
+
+<!-- Report Output -->
+{% if data_available %}
+<section class="card report-section" id="report-output">
+    <h2 class="section-title">📋 Report Output</h2>
+    <div class="report-toolbar">
+        <button class="btn btn-sm btn-outline" id="copy-report-btn" onclick="copyReport()">📋 Copy to Clipboard</button>
+    </div>
+    <pre class="report-pre" id="report-text">{{ report_text }}</pre>
+</section>
+{% else %}
+<div class="empty-state card">
+    <div class="empty-icon">📂</div>
+    <h2>No Data Available</h2>
+    <p>Please run data ingestion and preprocessing from the <a href="{% url 'setup_view' %}">Setup</a> page.</p>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function copyReport() {
+    const text = document.getElementById('report-text').innerText;
+    navigator.clipboard.writeText(text).then(function() {
+        const btn = document.getElementById('copy-report-btn');
+        const original = btn.textContent;
+        btn.textContent = '✅ Copied!';
+        setTimeout(() => btn.textContent = original, 2000);
+    });
+}
+</script>
+{% endblock %}
